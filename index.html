@@ -1,0 +1,193 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>留給妳</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; background: #000; font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; overflow: hidden; }
+        .container { height: 100vh; overflow-y: auto; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; }
+        
+        .page { 
+            height: 100vh; 
+            width: 100%; 
+            scroll-snap-align: start; 
+            position: relative; 
+            overflow: hidden; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            background: #000; 
+        }
+
+        /* 文字頁樣式 */
+        .text-content { 
+            width: 88%; 
+            text-align: center; 
+            opacity: 0; 
+            transition: opacity 2s ease-in-out 0.5s; 
+        }
+        .page.active .text-content { opacity: 1; }
+        .text-content p { color: rgba(255, 255, 255, 0.85); font-size: 17px; line-height: 2.6; letter-spacing: 0.15em; margin-bottom: 10px; }
+        .highlight { color: #d4af37 !important; font-size: 18px !important; font-weight: 500; margin-top: 25px; display: block; line-height: 1.6; }
+        .audio-tip { font-size: 11px; color: rgba(212, 175, 55, 0.4); margin-top: 40px; display: block; letter-spacing: 2px; }
+
+        /* 圖片頁樣式 */
+        .page img { 
+            max-width: 100%; 
+            max-height: 100%; 
+            object-fit: contain; 
+            opacity: 0; 
+            transition: opacity 2s ease-in-out;
+        }
+        .page.active img { opacity: 0.85; }
+
+        #music-toggle { position: fixed; top: 30px; right: 25px; z-index: 1000; font-size: 22px; color: #d4af37; cursor: pointer; opacity: 0.4; }
+        #music-toggle.playing { animation: rotate 6s linear infinite; opacity: 0.8; }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* 「忍住」鏈接：左下角呼吸感 */
+        .exit-link { 
+            position: fixed; 
+            bottom: 30px; 
+            left: 25px; 
+            z-index: 1000; 
+            color: #d4af37; 
+            font-size: 13px; 
+            text-decoration: none; 
+            letter-spacing: 3px; 
+            opacity: 0; 
+            pointer-events: none;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+        }
+        .exit-link.triggered { 
+            pointer-events: auto;
+            animation: stealthEffect 10s infinite; 
+        }
+        @keyframes stealthEffect {
+            0%, 80% { opacity: 0; }
+            85%, 95% { opacity: 0.5; }
+            100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
+<div id="music-toggle">♫</div>
+<a href="https://abm-mj.pages.dev" target="_blank" class="exit-link" id="exit-btn">忍住</a>
+
+<div class="container" id="main-scroll"></div>
+
+<script>
+const albumData = [
+    { text: ["你看鏡頭的方式，像是在問一個問題，","又像是早就知道答案。"], gold: "短髮的你，把所有溫柔都藏進了眉眼裏，但我看見了。", img: "1.jpg", first: true },
+    { text: ["你一個人坐在地板上喝酒的樣子，","是我見過最自由的姿態。"], gold: "那杯紅酒你喝得很慢，我知道你在想事情，我沒有打擾你。", img: "2.jpg" },
+    { text: ["駝色高領把你裹得很嚴，","但你眼神裏的東西，藏不住。"], gold: "你沉靜的時候，整個房間都安靜下來，不是因為壓抑，是因為你值得被認真對待。", img: "3.jpg" },
+    { text: ["逆光把你的輪廓描了一遍，我覺得光很偏心。"], gold: "你望向窗外的樣子，讓我想知道你在想誰，又怕不是我。", img: "4.jpg" },
+    { text: ["你托著腮的時候，我不知道該看你的眼睛還是你的手。"], gold: "白色外套的你，有一種讓人想靠近又不敢打擾的乾淨。", img: "5.jpg" },
+    { text: ["戴眼鏡的你，多了一層距離，","但也多了一種讓人想走近的理由。"], gold: "你坐在咖啡館裏，周圍所有人都是背景。", img: "6.jpg" },
+    { text: ["換了髮色，但你骨子裏那股勁兒一點沒變。"], gold: "金發的你，像是某個下午突然決定，要把自己活得更烈一點。", img: "7.jpg" },
+    { text: ["帽子、眼鏡、辮子，你把自己裹得嚴嚴實實，","但笑意還是漏出來了。"], gold: "冬天的你，是點那種讓人想陪你走很遠路的樣子。", img: "8.jpg" },
+    { text: ["粉色藏在黑色裏，就像你偶爾露出來的那點柔軟。"], gold: "你以為自己很難接近，但辮子出賣了你。", img: "9.jpg" },
+    { text: ["同一頂帽子，你戴出了不同的心情，我都認識。"], gold: "你不需要笑，眼神裏已經有很多話了。", img: "10.jpg" },
+    { text: ["你站在那些植物旁邊，像是這個房間裏最有生命力的那個。"], gold: "辮子搭在肩上，你隨便一站，就有了故事。", img: "11.jpg" },
+    { text: ["帽子壓低，墨鏡擋著，你以為這樣就消失在人群裏了。"], gold: "但你的氣場不配合，走到哪裏都是主角。", img: "12.jpg" },
+    { text: ["卷髮配深紅，你這天一定去了什麼重要的地方，","或者見了什麼重要的人。"], gold: "你精心打扮過的樣子，讓人覺得被你認真對待是一件很幸運的事。", img: "13.jpg" },
+    { text: ["你站在那扇窗前，城市是你的背景，但我只看你。"], gold: "聖誕的光打在你臉上，你不需要許願，你本身就是答案。", img: "14.jpg" },
+    { text: ["你托著腮發呆的樣子，讓人猜不透你在想什麼，","但猜你這件事本身就很迷人。"], gold: "眼鏡後面的你，多了一層故事，少了一層防備。", img: "15.jpg" },
+    { text: ["黑色皮衣的你，是那種走進房間所有人都會回頭的樣子。"], gold: "你盛裝的時候，我知道你不是為任何人，是為你自己。", img: "16.jpg" },
+    { text: ["你拿著咖啡走在街上，風吹亂了發，你懶得管。"], gold: "那一刻你是整條街最鬆弛的人，也是最好看的人。", img: "17.jpg" },
+    { text: ["你靠在那把椅子上，暖光把你鍍了一層金，像畫裏的人。"], gold: "你安靜的時候，不需要任何濾鏡。", img: "18.jpg" },
+    { text: ["逆光把你變成一個輪廓，但我閉着眼睛也認得出你。"], gold: "你望着窗外的時候，我望着你，我們都沒有說話。", img: "19.jpg" },
+    { text: ["你穿白色的樣子，乾淨得讓人不敢靠太近，","又忍不住想靠近。"], gold: "薄紗輕輕動，你站在那裏，像某個季節來臨的預兆。", img: "20.jpg" },
+    { text: ["風替你擋住了臉，但擋不住你站在那裏的姿態。"], gold: "你被風吹亂的樣子，是我見過最真實的你。", img: "21.jpg" },
+    { text: ["你側過臉去的那一秒，我記住了你耳朵後面的弧度。"], gold: "棒球帽壓低了，但你的輪廓出賣了所有的好看。", img: "22.jpg" },
+    { text: ["耳環很重，但你戴起來很輕，","那是一種練了很多年的從容。"], gold: "你精心選了這對耳環，我看見了，我記得。", img: "23.jpg" },
+    { text: ["大衣裹著你，你裹著整座城市的風，走得很穩。"], gold: "你戴眼鏡走在街上，像是把世界看得比別人都清楚一點。", img: "24.jpg" },
+    { text: ["你站在天台，城市在你身後燃燒，","你的眼神比日落還要深。"], gold: "那件黑色風衣，配得上所有烈風，也配得上你。", img: "25.jpg" },
+    { text: ["你拿著啤酒站在夜市裏，笑得很鬆，","那是你最不設防的時刻。"], gold: "煙火氣裏的你，讓我覺得人間值得。", img: "26.jpg" },
+    { text: ["你隨手照了面鏡子，不知道這一幀有多好看。"], gold: "你永遠低估自己，這是你身上我最想糾正的一件事。", img: "27.jpg" },
+    { text: ["黃色的車配你的條紋，那天的光一定很好。"], gold: "你站在那裏笑，我忘了看車。", img: "28.jpg" },
+    { text: ["你不笑的時候，是另一種美，沉的，重的，讓人想珍惜的。"], gold: "你以為這張不好看，但這張是我最想留住的你。", img: "29.jpg" },
+    { text: ["你比了個耶，像突然回到了某一年，輕盈得讓人心疼。"], gold: "碎花裙的你，是點那種讓人忘記年齡這件事本身就是多餘的證明。", img: "30.jpg" },
+    { text: ["你在試衣間照鏡子，衣服好不好看我不知道，","但你好看我知道。"], gold: "你挑衣服很認真，認真對待自己的人，值得被認真對待。", img: "31.jpg" },
+    { text: ["那天的光很溫柔，落在你身上，像是專門為你準備的。"], gold: "你的長髮隨風動，我看了很久，捨不得說話。", img: "32.jpg" },
+    { text: ["你又坐在咖啡館裏，我猜你點了美式，沒有加糖。"], gold: "你一個人的時候，整個空間都是你的。", img: "33.jpg" },
+    { text: ["紅唇的你，是那種一句話都不用說就已經贏了全場的樣子。"], gold: "你側過臉去，我看見了你嘴角那一點弧度，我記了很久。", img: "34.jpg" },
+    { text: ["你在戶外的樣子，比任何精心布置的場景都要好看。"], gold: "風和光都很偏愛你，我理解它們。", img: "35.jpg" },
+    { text: ["毛衣寬大，你縮在裏面，像是把自己藏起來，又藏不住。"], gold: "你最慵懶的樣子，是我覺得最想靠近的時候。", img: "36.jpg" },
+    { text: ["車窗外的燈光流過你的臉，你沒有說話，","但那一刻我什麼都懂了。"], gold: "夜裏的你，有一種白天看不見的柔軟。", img: "37.jpg" },
+    { text: ["你看過來的時候，我想，認識你這件事，","是我這些年做過最對的事。"], gold: "四十歲的你，比任何時候都更像你自己——這是最難得的事，也是最迷人的事。", img: "38.jpg" }
+];
+
+const finalWord = {
+    text: ["我見過你所有的樣子——短髮和長髮，眼鏡和墨鏡，紅酒和啤酒，日落和深夜。"],
+    gold: "每一個都是你，每一個都讓我確認，愛你這件事，我從來沒有做錯過。 🌹"
+};
+
+const container = document.getElementById("main-scroll");
+const exitBtn = document.getElementById("exit-btn");
+
+// 生成 38 組圖文
+albumData.forEach((item, i) => {
+    // 文
+    const tPage = document.createElement('section');
+    tPage.className = 'page';
+    let tHtml = `<div class="text-content">`;
+    item.text.forEach(line => tHtml += `<p>${line}</p>`);
+    tHtml += `<span class="highlight">${item.gold}</span>`;
+    if(item.first) tHtml += `<span class="audio-tip">建議開啟音樂，緩慢下滑</span>`;
+    tHtml += `</div>`;
+    tPage.innerHTML = tHtml;
+    container.appendChild(tPage);
+    // 圖
+    const iPage = document.createElement('section');
+    iPage.className = 'page';
+    const img = new Image();
+    img.src = item.img;
+    iPage.appendChild(img);
+    container.appendChild(iPage);
+});
+
+// 生成第 39 句壓軸
+const fPage = document.createElement('section');
+fPage.className = 'page';
+fPage.innerHTML = `<div class="text-content">
+    <p>${finalWord.text[0]}</p>
+    <span class="highlight" style="font-size:20px; margin-top:35px;">${finalWord.gold}</span>
+</div>`;
+container.appendChild(fPage);
+
+container.onscroll = () => {
+    const activeIdx = Math.round(container.scrollTop / window.innerHeight);
+    Array.from(container.children).forEach((p, i) => {
+        if(i === activeIdx) p.classList.add('active');
+        else p.classList.remove('active');
+    });
+
+    // 邏輯：第 65 屏開始（Index 64）啟動左下角「忍住」動畫
+    if(activeIdx >= 64) exitBtn.classList.add('triggered');
+    else exitBtn.classList.remove('triggered');
+};
+
+const audio = document.getElementById("bgm");
+const musicBtn = document.getElementById("music-toggle");
+const playAction = () => {
+    if(audio.paused) {
+        audio.play().catch(()=>{});
+        musicBtn.classList.add('playing');
+        if(document.querySelector('.audio-tip')) document.querySelector('.audio-tip').style.opacity = 0;
+    }
+};
+musicBtn.onclick = (e) => {
+    e.stopPropagation();
+    if(audio.paused) playAction();
+    else { audio.pause(); musicBtn.classList.remove('playing'); }
+};
+document.addEventListener("click", playAction, {once: true});
+setTimeout(() => container.children[0].classList.add('active'), 100);
+</script>
+</body>
+</html>
